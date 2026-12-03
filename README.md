@@ -224,6 +224,19 @@ déjà copiés — même taille + même modtime — sont ignorés à la relance)
   `photos-migrate-gdrive`, et sur la date de modification du fichier en mode
   local — les photos sont rangées, mais dans le mois de la sauvegarde plutôt
   que de la prise de vue.
+- **« 413 Payload Too Large » (Cloudflare) sur les grosses vidéos** : Cloudflare
+  refuse tout corps de requête > 100 Mo (plans Free/Pro) et rclone envoie sinon
+  la vidéo en un seul PUT. Solution : l'upload **chunké** de Nextcloud —
+  `photos-migrate-gdrive` et `photos-copy-folder` passent automatiquement
+  `--webdav-nextcloud-chunk-size=5M` (morceaux de 5 Mio, sous les deux limites :
+  Cloudflare 100 Mo et Nextcloud 10 Mio par défaut), avec repli sans le flag si
+  rclone est trop ancien (< 1.65). Ajuste avec la variable d'environnement
+  `RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE=50M` (lue nativement par rclone).
+  Sans passer par le code : `rclone config update nextcloud nextcloud_chunk_size 5M`.
+  Alternative radicale : un sous-domaine **DNS-only** (nuage gris, non proxifié)
+  pointant vers le serveur, en `url` du remote — penser alors aux limites côté
+  serveur (nginx `client_max_body_size`, PHP `upload_max_filesize`/`post_max_size`).
+  Les fichiers en erreur ne sont pas marqués migrés : une relance les retente.
 - **Écriture directe dans `data/` du serveur** : si tu écris directement dans
   `data/<user>/files/...` (hors WebDAV/rclone), Nextcloud ne voit pas les
   nouveaux fichiers : lance `sudo -u www-data php occ files:scan --all`
