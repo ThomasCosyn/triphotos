@@ -55,6 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     """Point d'entrée console. Code de sortie 1 si erreur, 0 sinon."""
     logs_temps_reel()
     args = construire_parseur().parse_args(argv)
+    rclone.avertir_si_chunk_inactif()
 
     source = args.source.rstrip("/")
     dest = (args.dest or source).rstrip("/")
