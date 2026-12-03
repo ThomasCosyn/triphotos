@@ -176,6 +176,23 @@ def test_migrate_upload_echec_affiche_stderr_rclone(monkeypatch, capsys):
     assert "1 erreur(s)" in out
 
 
+def test_migrate_upload_413_affiche_indice(monkeypatch, capsys):
+    drive = [
+        {"Path": "grosse.mov", "Size": 10, "ModTime": "2025-06-01T10:00:00Z", "IsDir": False}
+    ]
+    monkeypatch.setattr(rclone, "lsjson", _faux_lsjson(drive, []))
+    monkeypatch.setattr(rclone, "cat", lambda r, c, dest: dest.write(b"x"))
+    monkeypatch.setattr(rclone, "mkdir", lambda r, c: None)
+
+    def faux_copyto(local, remote, chemin):
+        raise rclone.RcloneError("... 413 Payload Too Large ... cloudflare ...")
+
+    monkeypatch.setattr(rclone, "copyto", faux_copyto)
+    assert migrate_gdrive.main([]) == 1
+    out = capsys.readouterr().out
+    assert "[indice]" in out and "413" in out and "chunk" in out
+
+
 def test_migrate_upload_ok_puis_doublon_au_relance(monkeypatch, capsys):
     drive = [
         {"Path": "a.jpg", "Size": 10, "ModTime": "2024-07-15T10:30:00Z", "IsDir": False}

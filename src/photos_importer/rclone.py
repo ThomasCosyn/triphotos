@@ -99,6 +99,17 @@ def _est_flag_chunk(arg: str) -> bool:
     return arg.startswith("--webdav-nextcloud-chunk-size") or arg.startswith("--webdav-chunk-size")
 
 
+def indice_413(message: str) -> str:
+    """Ajoute un indice au message d'erreur s'il contient un 413 (proxy type Cloudflare)."""
+    if "413" in message:
+        return message + (
+            "  [indice] 413 = corps de requête trop grand pour le proxy (Cloudflare : 100 Mo max) :"
+            " l'upload chunké n'est pas actif — vérifie « rclone version » (chunking depuis v1.57,"
+            " >= 1.65 recommandé) ou passe par un sous-domaine DNS-only hors proxy."
+        )
+    return message
+
+
 def _flags_chunk() -> list[str]:
     """Flag d'upload chunké Nextcloud (évite les 413 Cloudflare sur les gros fichiers).
 
