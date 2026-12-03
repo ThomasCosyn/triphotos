@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 from typing import BinaryIO
 
@@ -71,26 +72,67 @@ def mkdir(remote: str, chemin: str) -> None:
         raise RcloneError(f"rclone mkdir {remote}:{chemin} : {_stderr(resultat)}")
 
 
+@lru_cache(maxsize=1)
+def _flag_chunk_supporte() -> str | None:
+    """Nom du flag d'upload chunké supporté par ce rclone, ou None si aucun.
+
+    rclone >= 1.65 : --webdav-nextcloud-chunk-size ; plus ancien (ex. 1.60
+    d'Ubuntu 24.04) : --webdav-chunk-size. Détecté via « rclone help backend webdav ».
+    """
+    try:
+        r = subprocess.run(
+            ["rclone", "help", "backend", "webdav"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        sortie = (r.stdout or "") + (r.stderr or "")
+    except Exception:
+        return None
+    for nom in ("webdav-nextcloud-chunk-size", "webdav-chunk-size"):
+        if f"--{nom}" in sortie:
+            return f"--{nom}"
+    return None
+
+
+def _est_flag_chunk(arg: str) -> bool:
+    return arg.startswith("--webdav-nextcloud-chunk-size") or arg.startswith("--webdav-chunk-size")
+
+
+def indice_413(message: str) -> str:
+    """Ajoute un indice au message d'erreur s'il contient un 413 (proxy type Cloudflare)."""
+    if "413" in message:
+        return message + (
+            "  [indice] 413 = corps de requête trop grand pour le proxy (Cloudflare : 100 Mo max) :"
+            " l'upload chunké n'est pas actif — vérifie « rclone version » (chunking depuis v1.57,"
+            " >= 1.65 recommandé) ou passe par un sous-domaine DNS-only hors proxy."
+        )
+    return message
+
+
 def _flags_chunk() -> list[str]:
     """Flag d'upload chunké Nextcloud (évite les 413 Cloudflare sur les gros fichiers).
 
-    Si RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE est définie, on ne passe aucun flag :
-    rclone lit cette variable d'environnement nativement.
+    Aucun flag si RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE est définie (rclone la lit
+    nativement) ou si ce rclone ne connaît aucun flag de chunking.
     """
     if os.environ.get("RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE"):
         return []
-    return [f"--webdav-nextcloud-chunk-size={TAILLE_CHUNK_NEXTCLOUD}"]
+    nom = _flag_chunk_supporte()
+    if nom is None:
+        return []
+    return [f"{nom}={TAILLE_CHUNK_NEXTCLOUD}"]
 
 
 def _run_upload(cmd: list[str]) -> subprocess.CompletedProcess:
-    """Exécute une commande d'upload (copyto/copy), avec repli si rclone est trop ancien.
+    """Exécute une commande d'upload (copyto), avec repli si le flag chunk est inconnu.
 
-    Si rclone ne connaît pas le flag --webdav-nextcloud-chunk-size (version < 1.65),
-    on relance la commande sans le flag plutôt que d'échouer bêtement.
+    Si rclone rejette le flag (très vieille version), on relance la commande
+    sans le flag plutôt que d'échouer bêtement.
     """
     resultat = subprocess.run(cmd, capture_output=True)
     if resultat.returncode != 0 and b"unknown flag" in (resultat.stderr or b""):
-        sans_flag = [c for c in cmd if not c.startswith("--webdav-nextcloud-chunk-size")]
+        sans_flag = [c for c in cmd if not _est_flag_chunk(c)]
         resultat = subprocess.run(sans_flag, capture_output=True)
     return resultat
 

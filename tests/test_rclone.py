@@ -97,12 +97,27 @@ def test_copyto_passe_le_flag_chunk(monkeypatch):
         return subprocess.CompletedProcess(cmd, 0, stderr=b"")
 
     monkeypatch.setattr(rclone.subprocess, "run", faux_run)
+    monkeypatch.setattr(rclone, "_flag_chunk_supporte", lambda: "--webdav-nextcloud-chunk-size")
     monkeypatch.delenv("RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE", raising=False)
     rclone.copyto(Path("/tmp/x.jpg"), "nc", "Photos/x.jpg")
     assert "--webdav-nextcloud-chunk-size=5M" in captured["cmd"]
 
 
+def test_flag_chunk_ancien_rclone(monkeypatch):
+    """rclone < 1.65 (ex. 1.60 d'Ubuntu 24.04) : l'ancien nom de flag est utilisé."""
+    monkeypatch.setattr(rclone, "_flag_chunk_supporte", lambda: "--webdav-chunk-size")
+    monkeypatch.delenv("RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE", raising=False)
+    assert rclone._flags_chunk() == ["--webdav-chunk-size=5M"]
+
+
+def test_flag_chunk_absent_si_non_supporte(monkeypatch):
+    monkeypatch.setattr(rclone, "_flag_chunk_supporte", lambda: None)
+    monkeypatch.delenv("RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE", raising=False)
+    assert rclone._flags_chunk() == []
+
+
 def test_flag_chunk_desactive_si_env_definie(monkeypatch):
+    monkeypatch.setattr(rclone, "_flag_chunk_supporte", lambda: "--webdav-nextcloud-chunk-size")
     monkeypatch.setenv("RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE", "50M")
     assert rclone._flags_chunk() == []
     monkeypatch.delenv("RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE")
@@ -110,12 +125,12 @@ def test_flag_chunk_desactive_si_env_definie(monkeypatch):
 
 
 def test_run_upload_repli_si_flag_inconnu(monkeypatch):
-    """rclone < 1.65 ne connaît pas le flag chunk : on relance sans, sans échouer."""
+    """rclone ne connaît pas le flag chunk : on relance sans, sans échouer."""
     appels = []
 
     def faux_run(cmd, **kwargs):
         appels.append(list(cmd))
-        if any(c.startswith("--webdav-nextcloud-chunk-size") for c in cmd):
+        if any(rclone._est_flag_chunk(c) for c in cmd):
             return subprocess.CompletedProcess(cmd, 1, stderr=b"unknown flag: --webdav-...")
         return subprocess.CompletedProcess(cmd, 0, stderr=b"")
 
@@ -125,4 +140,31 @@ def test_run_upload_repli_si_flag_inconnu(monkeypatch):
     resultat = rclone._run_upload(cmd)
     assert resultat.returncode == 0
     assert len(appels) == 2
-    assert not any(c.startswith("--webdav-nextcloud-chunk-size") for c in appels[1])
+    assert not any(rclone._est_flag_chunk(c) for c in appels[1])
+
+
+def test_detection_flag_chunk_selon_aide_rclone(monkeypatch):
+    """La détection lit « rclone help backend webdav » (résultat mis en cache)."""
+    rclone._flag_chunk_supporte.cache_clear()
+
+    def faux_help(cmd, **kwargs):
+        assert cmd[:3] == ["rclone", "help", "backend"]
+        return subprocess.CompletedProcess(cmd, 0, stdout="--webdav-nextcloud-chunk-size")
+
+    monkeypatch.setattr(rclone.subprocess, "run", faux_help)
+    assert rclone._flag_chunk_supporte() == "--webdav-nextcloud-chunk-size"
+    rclone._flag_chunk_supporte.cache_clear()
+
+    def faux_help_ancien(cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 0, stdout="--webdav-chunk-size", stderr="")
+
+    monkeypatch.setattr(rclone.subprocess, "run", faux_help_ancien)
+    assert rclone._flag_chunk_supporte() == "--webdav-chunk-size"
+    rclone._flag_chunk_supporte.cache_clear()
+
+    def faux_help_rien(cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 0, stdout="pas de chunk ici", stderr="")
+
+    monkeypatch.setattr(rclone.subprocess, "run", faux_help_rien)
+    assert rclone._flag_chunk_supporte() is None
+    rclone._flag_chunk_supporte.cache_clear()

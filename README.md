@@ -227,12 +227,15 @@ déjà copiés — même taille + même modtime — sont ignorés à la relance)
 - **« 413 Payload Too Large » (Cloudflare) sur les grosses vidéos** : Cloudflare
   refuse tout corps de requête > 100 Mo (plans Free/Pro) et rclone envoie sinon
   la vidéo en un seul PUT. Solution : l'upload **chunké** de Nextcloud —
-  `photos-migrate-gdrive` et `photos-copy-folder` passent automatiquement
-  `--webdav-nextcloud-chunk-size=5M` (morceaux de 5 Mio, sous les deux limites :
-  Cloudflare 100 Mo et Nextcloud 10 Mio par défaut), avec repli sans le flag si
-  rclone est trop ancien (< 1.65). Ajuste avec la variable d'environnement
-  `RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE=50M` (lue nativement par rclone).
-  Sans passer par le code : `rclone config update nextcloud nextcloud_chunk_size 5M`.
+  `photos-migrate-gdrive` et `photos-copy-folder` détectent automatiquement le
+  flag supporté par ton rclone et passent `--webdav-nextcloud-chunk-size=5M`
+  (rclone >= 1.65) ou `--webdav-chunk-size=5M` (plus ancien, ex. 1.60 d'Ubuntu
+  24.04) : morceaux de 5 Mio, sous les deux limites (Cloudflare 100 Mo et
+  Nextcloud 10 Mio par défaut). Ajuste avec la variable d'environnement
+  `RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE=50M` (lue nativement par rclone ; le flag
+  n'est alors plus passé). Sans passer par le code :
+  `rclone config update nextcloud nextcloud_chunk_size 5M` (rclone récent) ou
+  `rclone config update nextcloud chunk_size 5M` (rclone ancien).
   Alternative radicale : un sous-domaine **DNS-only** (nuage gris, non proxifié)
   pointant vers le serveur, en `url` du remote — penser alors aux limites côté
   serveur (nginx `client_max_body_size`, PHP `upload_max_filesize`/`post_max_size`).

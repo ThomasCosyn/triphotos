@@ -153,7 +153,8 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 rclone.copyto(tmp, args.nc_remote, f"{sous_dossier}/{cible}")
             except rclone.RcloneError as e:
-                print(f"[{i}/{total}] [erreur] {nom} : échec de l'upload : {e}")
+                msg = rclone.indice_413(str(e))
+                print(f"[{i}/{total}] [erreur] {nom} : échec de l'upload : {msg}")
                 erreurs += 1
                 tmp.unlink(missing_ok=True)
                 continue
