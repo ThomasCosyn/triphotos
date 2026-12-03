@@ -21,12 +21,14 @@ def _capture_run(monkeypatch, code=0):
 
 def test_copy_dest_par_defaut_egale_source(monkeypatch, capsys):
     captured = _capture_run(monkeypatch)
+    monkeypatch.delenv("RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE", raising=False)
     code = copy_folder.main(
         ["--drive-remote", "gdrive", "--nc-remote", "nextcloud", "--source", "Travail"]
     )
     assert code == 0
     assert captured["cmd"] == [
-        "rclone", "copy", "gdrive:Travail", "nextcloud:Travail", "--create-empty-src-dirs"
+        "rclone", "copy", "gdrive:Travail", "nextcloud:Travail",
+        "--create-empty-src-dirs", "--webdav-nextcloud-chunk-size=5M",
     ]
     assert "gdrive:Travail -> nextcloud:Travail" in capsys.readouterr().out
 
@@ -44,7 +46,7 @@ def test_copy_dest_explicite_dry_run_nom_avec_espaces(monkeypatch):
     assert code == 0
     assert captured["cmd"] == [
         "rclone", "copy", "gdrive:2015 ski", "nc:Documents/2015 ski",
-        "--create-empty-src-dirs", "--dry-run",
+        "--create-empty-src-dirs", "--webdav-nextcloud-chunk-size=5M", "--dry-run",
     ]
 
 
