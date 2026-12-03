@@ -16,6 +16,7 @@ def _capture_run(monkeypatch, code=0):
         return subprocess.CompletedProcess(cmd, code)
 
     monkeypatch.setattr(rclone.subprocess, "run", faux_run)
+    monkeypatch.setattr(rclone, "_flag_chunk_supporte", lambda: "--webdav-nextcloud-chunk-size")
     return captured
 
 
