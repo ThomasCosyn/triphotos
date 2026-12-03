@@ -79,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     """Point d'entrée console. Code de sortie 1 si des erreurs, 0 sinon."""
     logs_temps_reel()
     args = construire_parseur().parse_args(argv)
+    rclone.avertir_si_chunk_inactif()
 
     print(f"Listing de {args.drive_remote}:{args.source} ...")
     candidats = lister_candidats(args.drive_remote, args.source)

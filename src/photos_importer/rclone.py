@@ -99,6 +99,23 @@ def _est_flag_chunk(arg: str) -> bool:
     return arg.startswith("--webdav-nextcloud-chunk-size") or arg.startswith("--webdav-chunk-size")
 
 
+def avertir_si_chunk_inactif() -> None:
+    """Avertit une fois si ce rclone ne sait pas faire d'upload chunké Nextcloud.
+
+    Sans chunking, les gros fichiers partent en un seul PUT et prennent un
+    « 413 Payload Too Large » derrière un proxy comme Cloudflare (100 Mo max).
+    """
+    if os.environ.get("RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE"):
+        return
+    if _flag_chunk_supporte() is None:
+        print(
+            "Attention : ce rclone ne supporte pas l'upload chunké Nextcloud — les fichiers "
+            "volumineux seront envoyés en un seul PUT et risquent un « 413 Payload Too Large » "
+            "derrière un proxy (Cloudflare : 100 Mo max). Envisage rclone >= 1.65 "
+            "(curl https://rclone.org/install.sh | sudo bash) ou un sous-domaine DNS-only."
+        )
+
+
 def indice_413(message: str) -> str:
     """Ajoute un indice au message d'erreur s'il contient un 413 (proxy type Cloudflare)."""
     if "413" in message:

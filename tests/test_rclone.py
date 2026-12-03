@@ -143,6 +143,20 @@ def test_run_upload_repli_si_flag_inconnu(monkeypatch):
     assert not any(rclone._est_flag_chunk(c) for c in appels[1])
 
 
+def test_avertir_si_chunk_inactif(monkeypatch, capsys):
+    monkeypatch.delenv("RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE", raising=False)
+    monkeypatch.setattr(rclone, "_flag_chunk_supporte", lambda: None)
+    rclone.avertir_si_chunk_inactif()
+    assert "413" in capsys.readouterr().out
+    monkeypatch.setattr(rclone, "_flag_chunk_supporte", lambda: "--webdav-chunk-size")
+    rclone.avertir_si_chunk_inactif()
+    assert capsys.readouterr().out == ""
+    monkeypatch.setattr(rclone, "_flag_chunk_supporte", lambda: None)
+    monkeypatch.setenv("RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE", "50M")
+    rclone.avertir_si_chunk_inactif()
+    assert capsys.readouterr().out == ""
+
+
 def test_detection_flag_chunk_selon_aide_rclone(monkeypatch):
     """La détection lit « rclone help backend webdav » (résultat mis en cache)."""
     rclone._flag_chunk_supporte.cache_clear()
