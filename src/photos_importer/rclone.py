@@ -77,20 +77,20 @@ def _flag_chunk_supporte() -> str | None:
     """Nom du flag d'upload chunké supporté par ce rclone, ou None si aucun.
 
     rclone >= 1.65 : --webdav-nextcloud-chunk-size ; plus ancien (ex. 1.60
-    d'Ubuntu 24.04) : --webdav-chunk-size. Détecté via « rclone help backend webdav ».
+    d'Ubuntu 24.04) : --webdav-chunk-size ; < 1.57 : rien. Détecté via
+    « rclone help backend webdav » et « rclone config providers » (les deux
+    formats d'aide, avec tirets ou underscores).
     """
-    try:
-        r = subprocess.run(
-            ["rclone", "help", "backend", "webdav"],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        sortie = (r.stdout or "") + (r.stderr or "")
-    except Exception:
-        return None
+    sorties = []
+    for cmd in (["rclone", "help", "backend", "webdav"], ["rclone", "config", "providers"]):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+            sorties.append((r.stdout or "") + (r.stderr or ""))
+        except Exception:
+            continue
+    sortie = "\n".join(sorties)
     for nom in ("webdav-nextcloud-chunk-size", "webdav-chunk-size"):
-        if f"--{nom}" in sortie:
+        if f"--{nom}" in sortie or nom in sortie or nom.replace("-", "_") in sortie:
             return f"--{nom}"
     return None
 
