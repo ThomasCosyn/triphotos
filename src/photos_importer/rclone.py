@@ -77,26 +77,45 @@ def _flag_chunk_supporte() -> str | None:
     """Nom du flag d'upload chunké supporté par ce rclone, ou None si aucun.
 
     rclone >= 1.65 : --webdav-nextcloud-chunk-size ; plus ancien (ex. 1.60
-    d'Ubuntu 24.04) : --webdav-chunk-size. Détecté via « rclone help backend webdav ».
+    d'Ubuntu 24.04) : --webdav-chunk-size ; < 1.57 : rien. Détecté via
+    « rclone help backend webdav » et « rclone config providers » (les deux
+    formats d'aide, avec tirets ou underscores).
     """
-    try:
-        r = subprocess.run(
-            ["rclone", "help", "backend", "webdav"],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        sortie = (r.stdout or "") + (r.stderr or "")
-    except Exception:
-        return None
+    sorties = []
+    for cmd in (["rclone", "help", "backend", "webdav"], ["rclone", "config", "providers"]):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+            sorties.append((r.stdout or "") + (r.stderr or ""))
+        except Exception:
+            continue
+    sortie = "\n".join(sorties)
     for nom in ("webdav-nextcloud-chunk-size", "webdav-chunk-size"):
-        if f"--{nom}" in sortie:
+        if f"--{nom}" in sortie or nom in sortie or nom.replace("-", "_") in sortie:
             return f"--{nom}"
+    if "nextcloud-chunk-size" in sortie or "nextcloud_chunk_size" in sortie:
+        return "--webdav-nextcloud-chunk-size"  # « config providers » sans préfixe webdav_
     return None
 
 
 def _est_flag_chunk(arg: str) -> bool:
     return arg.startswith("--webdav-nextcloud-chunk-size") or arg.startswith("--webdav-chunk-size")
+
+
+def avertir_si_chunk_inactif() -> None:
+    """Avertit une fois si ce rclone ne sait pas faire d'upload chunké Nextcloud.
+
+    Sans chunking, les gros fichiers partent en un seul PUT et prennent un
+    « 413 Payload Too Large » derrière un proxy comme Cloudflare (100 Mo max).
+    """
+    if os.environ.get("RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE"):
+        return
+    if _flag_chunk_supporte() is None:
+        print(
+            "Attention : ce rclone ne supporte pas l'upload chunké Nextcloud — les fichiers "
+            "volumineux seront envoyés en un seul PUT et risquent un « 413 Payload Too Large » "
+            "derrière un proxy (Cloudflare : 100 Mo max). Envisage rclone >= 1.65 "
+            "(curl https://rclone.org/install.sh | sudo bash) ou un sous-domaine DNS-only."
+        )
 
 
 def indice_413(message: str) -> str:

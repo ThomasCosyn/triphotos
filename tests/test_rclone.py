@@ -143,27 +143,52 @@ def test_run_upload_repli_si_flag_inconnu(monkeypatch):
     assert not any(rclone._est_flag_chunk(c) for c in appels[1])
 
 
+def test_avertir_si_chunk_inactif(monkeypatch, capsys):
+    monkeypatch.delenv("RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE", raising=False)
+    monkeypatch.setattr(rclone, "_flag_chunk_supporte", lambda: None)
+    rclone.avertir_si_chunk_inactif()
+    assert "413" in capsys.readouterr().out
+    monkeypatch.setattr(rclone, "_flag_chunk_supporte", lambda: "--webdav-chunk-size")
+    rclone.avertir_si_chunk_inactif()
+    assert capsys.readouterr().out == ""
+    monkeypatch.setattr(rclone, "_flag_chunk_supporte", lambda: None)
+    monkeypatch.setenv("RCLONE_WEBDAV_NEXTCLOUD_CHUNK_SIZE", "50M")
+    rclone.avertir_si_chunk_inactif()
+    assert capsys.readouterr().out == ""
+
+
 def test_detection_flag_chunk_selon_aide_rclone(monkeypatch):
     """La détection lit « rclone help backend webdav » (résultat mis en cache)."""
     rclone._flag_chunk_supporte.cache_clear()
 
     def faux_help(cmd, **kwargs):
-        assert cmd[:3] == ["rclone", "help", "backend"]
-        return subprocess.CompletedProcess(cmd, 0, stdout="--webdav-nextcloud-chunk-size")
+        if cmd[:3] == ["rclone", "help", "backend"]:
+            return subprocess.CompletedProcess(cmd, 0, stdout="--webdav-nextcloud-chunk-size")
+        return subprocess.CompletedProcess(cmd, 0, stdout="{}")  # config providers
 
     monkeypatch.setattr(rclone.subprocess, "run", faux_help)
     assert rclone._flag_chunk_supporte() == "--webdav-nextcloud-chunk-size"
     rclone._flag_chunk_supporte.cache_clear()
 
     def faux_help_ancien(cmd, **kwargs):
-        return subprocess.CompletedProcess(cmd, 0, stdout="--webdav-chunk-size", stderr="")
+        return subprocess.CompletedProcess(cmd, 0, stdout="--webdav-chunk-size")
 
     monkeypatch.setattr(rclone.subprocess, "run", faux_help_ancien)
     assert rclone._flag_chunk_supporte() == "--webdav-chunk-size"
     rclone._flag_chunk_supporte.cache_clear()
 
+    def faux_providers_json(cmd, **kwargs):
+        # « rclone config providers » : nom avec underscores dans le JSON
+        if cmd[:2] == ["rclone", "config"]:
+            return subprocess.CompletedProcess(cmd, 0, stdout='"nextcloud_chunk_size"')
+        return subprocess.CompletedProcess(cmd, 0, stdout="rien")
+
+    monkeypatch.setattr(rclone.subprocess, "run", faux_providers_json)
+    assert rclone._flag_chunk_supporte() == "--webdav-nextcloud-chunk-size"
+    rclone._flag_chunk_supporte.cache_clear()
+
     def faux_help_rien(cmd, **kwargs):
-        return subprocess.CompletedProcess(cmd, 0, stdout="pas de chunk ici", stderr="")
+        return subprocess.CompletedProcess(cmd, 0, stdout="pas de chunk ici")
 
     monkeypatch.setattr(rclone.subprocess, "run", faux_help_rien)
     assert rclone._flag_chunk_supporte() is None
