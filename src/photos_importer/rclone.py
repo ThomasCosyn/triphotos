@@ -92,6 +92,8 @@ def _flag_chunk_supporte() -> str | None:
     for nom in ("webdav-nextcloud-chunk-size", "webdav-chunk-size"):
         if f"--{nom}" in sortie or nom in sortie or nom.replace("-", "_") in sortie:
             return f"--{nom}"
+    if "nextcloud-chunk-size" in sortie or "nextcloud_chunk_size" in sortie:
+        return "--webdav-nextcloud-chunk-size"  # « config providers » sans préfixe webdav_
     return None
 
 
