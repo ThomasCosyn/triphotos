@@ -165,7 +165,9 @@ photos-migrate-gdrive --source Photos --dest Photos --drive-remote drive --nc-re
 
 Flux : listing récursif `rclone lsjson` du Drive et de `Photos/` côté
 Nextcloud (aucun téléchargement à ce stade) → index des fichiers déjà migrés
-(**même nom + même taille = migré, sauté**) → pour chaque fichier restant :
+(**même nom + même taille = migré, sauté** — test aussi sur les variantes
+`nom_1.ext`, `nom_2.ext`… pour qu'une relance ne recrée jamais de suffixe) →
+pour chaque fichier restant :
 téléchargement **streamé** dans un unique fichier temporaire (`rclone cat` vers
 un descripteur, jamais en RAM), lecture de la date (mêmes fonctions que le
 trieur), `rclone mkdir` (idempotent) puis `rclone copyto` vers
@@ -193,8 +195,17 @@ photos-copy-folder --drive-remote gdrive --nc-remote nextcloud --source Travail 
 
 C'est un `rclone copy` (jamais `sync --delete`) : **idempotent** (les fichiers
 déjà copiés — même taille + même modtime — sont ignorés à la relance) et
-**aucune suppression** des deux côtés. La progression s'affiche en direct
-(pratique dans `tmux ... | tee log`).
+**aucune suppression** des deux côtés. Les dossiers de destination sont créés
+au fur et à mesure : **aucun chemin n'a besoin d'exister à l'avance**. La
+commande tourne en verbeux (`-v --stats-one-line --stats 10s`) : chaque
+fichier copié/ignoré est logué, avec un résumé sur une ligne toutes les 10 s.
+Pratique dans `tmux ... | tee log`.
+
+Note sur les `NOTICE: ... Duplicate object found in source - ignoring` :
+Google Drive autorise plusieurs fichiers de **même nom dans le même dossier** ;
+rclone n'en copie qu'un (les autres ont le même chemin). Ce ne sont pas des
+erreurs — vérifie avec `rclone lsl gdrive:Photos --recursive | wc -l` (source,
+doublons compris) vs `rclone lsl nextcloud:Photos --recursive | wc -l` (destination).
 
 ## Ce que les scripts ne font jamais
 

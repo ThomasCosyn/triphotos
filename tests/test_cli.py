@@ -193,6 +193,28 @@ def test_migrate_upload_413_affiche_indice(monkeypatch, capsys):
     assert "[indice]" in out and "413" in out and "chunk" in out
 
 
+def test_migrate_relance_ne_recree_pas_de_suffixe(monkeypatch, capsys):
+    """Relance : nom pris par une autre taille, variante nom_1 déjà migrée -> doublon.
+
+    Sans le test sur la famille de noms, chaque relance recréerait nom_2, nom_3...
+    """
+    drive = [{"Path": "IMG.JPG", "Size": 200, "ModTime": "2024-07-15T10:30:00Z", "IsDir": False}]
+    # Destination : IMG.JPG existe en taille 100, et IMG_1.JPG en taille 200 (déjà migré)
+    nc = [
+        {"Path": "2024/07/IMG.JPG", "Size": 100, "IsDir": False},
+        {"Path": "2024/07/IMG_1.JPG", "Size": 200, "IsDir": False},
+    ]
+    monkeypatch.setattr(rclone, "lsjson", _faux_lsjson(drive, nc))
+    copies = []
+    monkeypatch.setattr(rclone, "cat", lambda r, c, dest: dest.write(b"x"))
+    monkeypatch.setattr(rclone, "mkdir", lambda r, c: None)
+    monkeypatch.setattr(rclone, "copyto", lambda local, remote, c: copies.append(c))
+    assert migrate_gdrive.main([]) == 0
+    out = capsys.readouterr().out
+    assert "[doublon] IMG.JPG" in out
+    assert copies == []  # rien n'a été re-copié sous un nouveau suffixe
+
+
 def test_migrate_upload_ok_puis_doublon_au_relance(monkeypatch, capsys):
     drive = [
         {"Path": "a.jpg", "Size": 10, "ModTime": "2024-07-15T10:30:00Z", "IsDir": False}

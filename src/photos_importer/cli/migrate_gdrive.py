@@ -114,8 +114,8 @@ def main(argv: list[str] | None = None) -> int:
         for i, f in enumerate(candidats, 1):
             nom = Path(f["chemin"]).name
 
-            # Déjà migré ? (même nom, même taille)
-            if index.contient(nom, f["taille"]):
+            # Déjà migré ? (même nom + même taille, ou variante suffixée nom_1.ext, nom_2.ext...)
+            if index.contient_variante(nom, f["taille"]):
                 print(f"[{i}/{total}] [doublon] {nom}")
                 deja += 1
                 continue

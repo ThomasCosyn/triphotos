@@ -51,6 +51,24 @@ class IndexNomTailles:
         """Vrai si un fichier de même nom et même taille existe déjà (doublon)."""
         return taille in self._index.get(nom, set())
 
+    def contient_variante(self, nom: str, taille: int) -> bool:
+        """Vrai si ``nom`` OU une variante suffixée (nom_1.ext, nom_2.ext, ...) a déjà cette taille.
+
+        Évite de recréer un doublon à chaque relance : si le nom de base est pris
+        par un contenu de taille différente, le fichier a été rangé sous nom_1.ext,
+        nom_2.ext... — une relance doit le reconnaître comme déjà migré.
+        """
+        if self.contient(nom, taille):
+            return True
+        p = Path(nom)
+        k = 1
+        while self.nom_pris(f"{p.stem}_{k}{p.suffix}"):
+            variante = f"{p.stem}_{k}{p.suffix}"
+            if self.contient(variante, taille):
+                return True
+            k += 1
+        return False
+
     def nom_pris(self, nom: str) -> bool:
         """Vrai si le nom est déjà occupé (par n'importe quelle taille)."""
         return nom in self._index

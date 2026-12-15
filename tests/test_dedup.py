@@ -41,3 +41,17 @@ def test_index_nom_tailles():
     index.ajouter("a.jpg", 200)
     assert index.contient("a.jpg", 200)
     assert len(index) == 1
+
+
+def test_index_contient_variante():
+    """La famille nom / nom_1 / nom_2 est testée : évite les doublons à la relance."""
+    index = IndexNomTailles()
+    index.ajouter("IMG.JPG", 100)       # nom de base pris par une autre taille
+    index.ajouter("IMG_1.JPG", 200)     # variante déjà migrée (taille 200)
+    assert index.contient_variante("IMG.JPG", 200)   # → doublon, pas de IMG_2.JPG
+    assert not index.contient_variante("IMG.JPG", 300)
+    assert index.contient_variante("IMG.JPG", 100)
+    index.ajouter("IMG_2.JPG", 300)
+    assert index.contient_variante("IMG.JPG", 300)
+    assert not index.contient_variante("IMG.JPG", 400)
+    assert not index.contient_variante("AUTRE.JPG", 100)
