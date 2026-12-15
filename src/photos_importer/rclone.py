@@ -172,11 +172,17 @@ def copy(src: str, dst: str, dry_run: bool = False) -> None:
     """Copie récursivement un dossier remote vers un autre (jamais de suppression).
 
     La sortie de rclone n'est pas capturée : la progression s'affiche en direct
-    (utile dans tmux). Idempotent : rclone ignore les fichiers déjà copiés
-    (même taille + même modtime). Lève RcloneError si échec. Upload chunké
-    comme copyto.
+    (utile dans tmux). Mode verbeux (-v : chaque fichier copié/ignoré est logué,
+    stats sur une ligne toutes les 10 s). Idempotent : rclone ignore les fichiers
+    déjà copiés (même taille + même modtime). Lève RcloneError si échec.
+    Upload chunké comme copyto.
     """
-    cmd = ["rclone", "copy", src, dst, "--create-empty-src-dirs", *_flags_chunk()]
+    cmd = [
+        "rclone", "copy", src, dst,
+        "--create-empty-src-dirs",
+        "-v", "--stats-one-line", "--stats", "10s",
+        *_flags_chunk(),
+    ]
     if dry_run:
         cmd.append("--dry-run")
     resultat = subprocess.run(cmd)
