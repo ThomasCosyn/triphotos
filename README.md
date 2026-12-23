@@ -15,7 +15,7 @@ Les commandes couvrent l'import, la copie et la conversion des photos :
 | `photos-from-phone` | iPhone branché en USB : copie du DCIM vers le triage, puis upload WebDAV |
 | `photos-migrate-gdrive` | Migration Google Drive → Nextcloud, triée par date dans `Photos/YYYY/MM` |
 | `photos-copy-folder` | Copie un dossier Drive **tel quel** (sans tri par date) vers tes Fichiers Nextcloud |
-| `photos-convert-heic` | Convertit les HEIC/HEIF Nextcloud en JPEG, sans supprimer les originaux |
+| `photos-convert-heic` | Convertit les HEIC/HEIF Nextcloud en JPEG, avec suppression explicite en option |
 
 La date de prise de vue est lue en cascade — EXIF (`DateTimeOriginal` puis
 `DateTime`) → pour les vidéos et sons, date via `ffprobe` → modtime distante
@@ -223,20 +223,56 @@ photos-convert-heic --nc-remote nc --source Photos --dry-run
 # Essai réel sur trois photos : crée trois JPEG et conserve les trois HEIC
 photos-convert-heic --nc-remote nc --source Photos --limit 3
 
-# Conversion de tous les HEIC/HEIF dont le JPEG manque
+# Conversion de tous les HEIC/HEIF dont le JPEG manque, sans suppression
 photos-convert-heic --nc-remote nc --source Photos
 ```
 
 La commande parcourt `Photos` récursivement, sans tenir compte de la casse des
 extensions `.heic` et `.heif`. Chaque JPEG est créé **dans le même dossier** que
 sa source, avec le même nom et l'extension `.jpg`. La qualité JPEG est de 90 ;
-l'orientation, les EXIF et le profil colorimétrique ICC sont conservés.
+l'orientation, les EXIF et le profil colorimétrique ICC sont conservés. Si le
+JPEG cible existe déjà, il n'est pas écrasé.
 
-- `--limit 3` sélectionne trois **JPEG manquants**, pas trois HEIC déjà convertis ;
-- si le JPEG cible existe déjà, il est ignoré et jamais écrasé ;
-- une relance ne reconvertit donc que les fichiers manquants ;
-- **aucun HEIC/HEIF n'est supprimé**, y compris en cas d'erreur. La commande ne
-  propose volontairement aucune option de suppression.
+#### Supprimer les HEIC explicitement
+
+La suppression est désactivée par défaut. Deux modes **mutuellement exclusifs**
+permettent de la demander en deux étapes.
+
+**Étape 1 — convertir les JPEG manquants, puis supprimer leur HEIC :**
+
+```bash
+# Aperçu des conversions et suppressions, sans rien modifier
+photos-convert-heic --nc-remote nc --source Photos --delete-originals --limit 3 --dry-run
+
+# Essai sur trois conversions
+photos-convert-heic --nc-remote nc --source Photos --delete-originals --limit 3
+
+# Puis traitement de tous les JPEG manquants
+photos-convert-heic --nc-remote nc --source Photos --delete-originals
+```
+
+Dans ce mode, le HEIC n'est supprimé qu'après l'upload du JPEG et une nouvelle
+vérification de sa présence sur Nextcloud. Les anciens couples HEIC/JPEG sont
+ignorés par cette étape.
+
+**Étape 2 — nettoyer les HEIC dont le JPEG existait déjà :**
+
+```bash
+# Aperçu des trois premiers nettoyages, sans rien supprimer
+photos-convert-heic --nc-remote nc --source Photos --delete-existing-originals --limit 3 --dry-run
+
+# Essai sur trois anciens couples
+photos-convert-heic --nc-remote nc --source Photos --delete-existing-originals --limit 3
+
+# Puis nettoyage de tous les anciens couples
+photos-convert-heic --nc-remote nc --source Photos --delete-existing-originals
+```
+
+Cette seconde étape **ne reconvertit pas les images** : utilise-la seulement
+après avoir vérifié les JPEG existants. Le JPEG est revérifié juste avant chaque
+suppression et reste conservé. Dans les deux modes, `--dry-run` ne supprime
+rien, un échec laisse le HEIC en place et les cibles ambiguës partagées par
+plusieurs HEIC ne sont jamais nettoyées automatiquement.
 
 Adapte `--nc-remote` si ton remote rclone s'appelle `nextcloud` plutôt que `nc`.
 Si `pillow-heif` manque, installe-le avec `pipx inject photos-importer pillow-heif`.
@@ -246,10 +282,11 @@ Si `pillow-heif` manque, installe-le avec `pipx inject photos-importer pillow-he
 - **Ne suppriment aucune source sans certitude** : le fichier local n'est
   effacé qu'après un upload WebDAV confirmé (201/204) ; le téléphone n'est
   jamais purgé (`rsync` sans `--delete`, `--ignore-existing`) ; le Drive est
-  configuré en scope **read-only**.
+  configuré en scope **read-only**. La suppression des HEIC exige une option
+  explicite et une vérification du JPEG juste avant le DELETE.
 - **Ne re-traitent rien** à la relance : déduplication par nom/taille (rclone) ou
   par SHA-256 (local), `--ignore-existing` côté rsync. La conversion HEIC ignore
-  les JPEG déjà présents et ne supprime jamais les originaux.
+  les JPEG déjà présents et conserve les originaux sauf option de suppression.
 - **Ne committent aucun secret** : fichier env en chmod 600, mot de passe
   d'application Nextcloud, mot de passe rclone obscurci dans `~/.config/rclone/`.
 - **Ne sautent aucun fichier** faute de date (cascade de repli jusqu'à l'instant
@@ -321,5 +358,5 @@ ruff check .    # lint
 
 Structure : `dates.py` (EXIF/ffprobe/modtime), `dedup.py` (SHA-256, suffixes,
 index nom→tailles), `nextcloud_dav.py` (MKCOL/PROPFIND/PUT), `rclone.py`
-(lsjson/cat/mkdir/copyto), `heic.py` (conversion JPEG), `config.py` (env),
+(lsjson/cat/mkdir/copyto/deletefile), `heic.py` (conversion JPEG), `config.py` (env),
 `organize.py` (logique de rangement), `cli/` (les commandes).

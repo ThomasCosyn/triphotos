@@ -1,4 +1,4 @@
-"""Wrappers subprocess autour de rclone : lsjson / cat / mkdir / copyto.
+"""Wrappers subprocess autour de rclone : lsjson / cat / mkdir / copyto / deletefile.
 
 Toutes les fonctions lèvent RcloneError en cas d'échec, avec la sortie stderr
 de rclone tronquée dans le message (pour rendre les erreurs WebDAV lisibles).
@@ -45,6 +45,19 @@ def lsjson(remote: str, chemin: str) -> list[dict]:
     if resultat.returncode != 0:
         raise RcloneError(f"rclone lsjson {remote}:{chemin} a échoué : {_stderr(resultat)}")
     return json.loads(resultat.stdout or "[]")
+
+
+def fichier_existe(remote: str, chemin: str) -> bool:
+    """Vérifie qu'un fichier distant existe sans récursivité."""
+    cmd = ["rclone", "lsjson", f"{remote}:{chemin}"]
+    resultat = subprocess.run(cmd, capture_output=True, text=True)
+    if resultat.returncode != 0:
+        raise RcloneError(f"rclone lsjson {remote}:{chemin} : {_stderr(resultat)}")
+    try:
+        entrees = json.loads(resultat.stdout or "[]")
+    except json.JSONDecodeError as e:
+        raise RcloneError(f"rclone lsjson {remote}:{chemin} : JSON invalide") from e
+    return any(not entree.get("IsDir") for entree in entrees)
 
 
 def cat(remote: str, chemin: str, destination: BinaryIO) -> None:
@@ -166,6 +179,15 @@ def copyto(local: Path, remote: str, chemin: str) -> None:
     resultat = _run_upload(cmd)
     if resultat.returncode != 0:
         raise RcloneError(f"rclone copyto vers {remote}:{chemin} : {_stderr(resultat)}")
+
+
+def deletefile(remote: str, chemin: str) -> None:
+    """Supprime un fichier distant exact. Lève RcloneError si échec."""
+    resultat = subprocess.run(
+        ["rclone", "deletefile", f"{remote}:{chemin}"], capture_output=True
+    )
+    if resultat.returncode != 0:
+        raise RcloneError(f"rclone deletefile {remote}:{chemin} : {_stderr(resultat)}")
 
 
 def copy(src: str, dst: str, dry_run: bool = False) -> None:
