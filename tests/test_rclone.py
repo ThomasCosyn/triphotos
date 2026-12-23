@@ -44,6 +44,38 @@ def test_lsjson_sortie_vide(monkeypatch):
     assert rclone.lsjson("nc", "Photos") == []
 
 
+def test_fichier_existe_sans_recursivite(monkeypatch):
+    def faux_run(cmd, **kwargs):
+        assert cmd == ["rclone", "lsjson", "nc:Photos/a.jpg"]
+        return subprocess.CompletedProcess(
+            cmd, 0, stdout=json.dumps([{"Path": "a.jpg", "Size": 10}]), stderr=""
+        )
+
+    monkeypatch.setattr(rclone.subprocess, "run", faux_run)
+    assert rclone.fichier_existe("nc", "Photos/a.jpg") is True
+
+
+def test_fichier_existe_false_si_absent_ou_dossier(monkeypatch):
+    monkeypatch.setattr(
+        rclone.subprocess,
+        "run",
+        lambda cmd, **kwargs: subprocess.CompletedProcess(
+            cmd, 0, stdout=json.dumps([{"Path": "Photos", "IsDir": True}]), stderr=""
+        ),
+    )
+    assert rclone.fichier_existe("nc", "Photos") is False
+
+
+def test_fichier_existe_leve_une_erreur_reseau(monkeypatch):
+    monkeypatch.setattr(
+        rclone.subprocess,
+        "run",
+        lambda cmd, **kwargs: subprocess.CompletedProcess(cmd, 1, stderr="boom 401"),
+    )
+    with pytest.raises(rclone.RcloneError, match="401"):
+        rclone.fichier_existe("nc", "Photos/a.jpg")
+
+
 def test_cat_ecrit_dans_le_flux(tmp_path, monkeypatch):
     def faux_run(cmd, stdout=None, stderr=None, **kwargs):
         assert cmd == ["rclone", "cat", "drive:Photos/a.jpg"]
@@ -87,6 +119,28 @@ def test_mkdir_et_copyto_ok(monkeypatch):
     )
     assert rclone.mkdir("nc", "Photos/2024/07") is None
     assert rclone.copyto(Path("/tmp/x.jpg"), "nc", "Photos/2024/07/x.jpg") is None
+
+
+def test_deletefile_utilise_le_chemin_exact(monkeypatch):
+    captured = {}
+
+    def faux_run(cmd, **kwargs):
+        captured["cmd"] = cmd
+        return subprocess.CompletedProcess(cmd, 0, stderr=b"")
+
+    monkeypatch.setattr(rclone.subprocess, "run", faux_run)
+    rclone.deletefile("nc", "Photos/a.heic")
+    assert captured["cmd"] == ["rclone", "deletefile", "nc:Photos/a.heic"]
+
+
+def test_deletefile_leve_une_erreur_avec_stderr(monkeypatch):
+    monkeypatch.setattr(
+        rclone.subprocess,
+        "run",
+        lambda cmd, **kwargs: subprocess.CompletedProcess(cmd, 1, stderr="DELETE refusé"),
+    )
+    with pytest.raises(rclone.RcloneError, match="DELETE refusé"):
+        rclone.deletefile("nc", "Photos/a.heic")
 
 
 def test_copyto_passe_le_flag_chunk(monkeypatch):
