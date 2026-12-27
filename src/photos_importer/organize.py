@@ -10,6 +10,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 from .dates import EXTS_AUDIO, EXTS_IMAGES, EXTS_VIDEOS, HEIC_OK, chemin_yyyy_mm, date_prise
@@ -47,12 +48,17 @@ def avertir_heic(fichiers: Iterable[Path]) -> None:
 
 
 def ranger_local(
-    fichiers: Sequence[Path], dest_racine: Path, deplacer: bool, dry_run: bool
+    fichiers: Sequence[Path],
+    dest_racine: Path,
+    deplacer: bool,
+    dry_run: bool,
+    date_min: date | None = None,
 ) -> Compteurs:
     """Mode local : copie/déplacement dans dest_racine/YYYY/MM.
 
     Dédup par SHA-256 : contenu identique = doublon (la source est supprimée
     en mode déplacement) ; nom identique mais contenu différent = suffixe _1, _2…
+    Les fichiers antérieurs à date_min sont ignorés et conservés.
     """
     compteur = Compteurs()
     for chemin in fichiers:
@@ -61,6 +67,13 @@ def ranger_local(
             compteur.ignores += 1
             continue
         date = date_prise(chemin)
+        if date_min and date.date() < date_min:
+            print(
+                f"[ignoré]  {chemin.name} "
+                f"(date {date.date()} antérieure à la limite {date_min})"
+            )
+            compteur.ignores += 1
+            continue
         dossier = dest_racine / chemin_yyyy_mm(date)
         cible = dossier / chemin.name
 
@@ -96,11 +109,12 @@ def ranger_webdav(
     racine_distante: str,
     supprimer_apres: bool,
     dry_run: bool,
+    date_min: date | None = None,
 ) -> Compteurs:
     """Mode WebDAV : upload dans racine_distante/YYYY/MM.
 
     Dédup par nom. Le fichier local n'est supprimé qu'après un upload confirmé
-    (201/204).
+    (201/204). Les fichiers antérieurs à date_min sont ignorés et conservés.
     """
     compteur = Compteurs()
     for chemin in fichiers:
@@ -109,6 +123,13 @@ def ranger_webdav(
             compteur.ignores += 1
             continue
         date = date_prise(chemin)
+        if date_min and date.date() < date_min:
+            print(
+                f"[ignoré]  {chemin.name} "
+                f"(date {date.date()} antérieure à la limite {date_min})"
+            )
+            compteur.ignores += 1
+            continue
         dossier = f"{racine_distante}/{date.year:04d}"
         sous_dossier = f"{dossier}/{date.month:02d}"
         distant = f"{sous_dossier}/{chemin.name}"

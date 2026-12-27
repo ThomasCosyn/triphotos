@@ -32,6 +32,40 @@ def test_import_folder_mode_local(tmp_path, capsys):
     assert "Terminé : 1 rangé(s)" in capsys.readouterr().out
 
 
+def test_import_folder_cutoff_date_incluse_et_conserve_les_anciens(tmp_path, capsys):
+    src = tmp_path / "Triage"
+    src.mkdir()
+    dest = tmp_path / "Photos"
+    dest.mkdir()
+    ancien = src / "IMG_0001.JPG"
+    limite = src / "IMG_0002.JPG"
+    recent = src / "IMG_0003.JPG"
+    _jpg(ancien, "2024:06:30 23:59:59")
+    _jpg(limite, "2024:07:01 00:00:00")
+    _jpg(recent, "2025:01:02 03:04:05")
+
+    code = import_folder.main(
+        [str(src), "--dest", str(dest), "--cutoff-date", "2024-07-01"]
+    )
+
+    assert code == 0
+    assert ancien.exists()
+    assert not limite.exists() and not recent.exists()
+    assert (dest / "2024" / "07" / limite.name).exists()
+    assert (dest / "2025" / "01" / recent.name).exists()
+    assert "Terminé : 2 rangé(s), 0 doublon(s), 1 ignoré(s), 0 erreur(s)." in (
+        capsys.readouterr().out
+    )
+
+
+def test_import_folder_cutoff_date_invalide(tmp_path, capsys):
+    src = tmp_path / "Triage"
+    src.mkdir()
+    with pytest.raises(SystemExit):
+        import_folder.main([str(src), "--cutoff-date", "2024-02-30"])
+    assert "format de date attendu : YYYY-MM-DD" in capsys.readouterr().err
+
+
 def test_import_folder_source_absente(tmp_path):
     with pytest.raises(SystemExit, match="n'existe pas"):
         import_folder.main([str(tmp_path / "absent"), "--dest", str(tmp_path)])
@@ -90,6 +124,31 @@ def test_from_phone_trouve_montage_mtp(monkeypatch):
     assert from_phone.trouver_montage(uid=1000) == from_phone.Path(
         "/run/user/1000/gvfs/mtp:host=samsung_Galaxy"
     )
+
+
+def test_from_phone_transmet_cutoff_date(monkeypatch):
+    monkeypatch.setattr(from_phone, "trouver_montage", lambda: from_phone.Path("/fairphone"))
+    monkeypatch.setattr(from_phone, "rsync_dcim", lambda montage, triage, dry_run: None)
+    monkeypatch.setattr(
+        from_phone,
+        "charger_env",
+        lambda chemin: {
+            "NC_URL": "https://cloud.example.org/dav",
+            "NC_USER": "user",
+            "NC_TOKEN": "token",
+        },
+    )
+    recu = {}
+
+    def faux_import(argv):
+        recu["argv"] = argv
+        return 0
+
+    monkeypatch.setattr(from_phone.import_folder, "main", faux_import)
+
+    assert from_phone.main(["--cutoff-date", "2024-07-01"]) == 0
+    argv = recu["argv"]
+    assert argv[argv.index("--cutoff-date") + 1] == "2024-07-01"
 
 
 def _faux_lsjson(drive_entries, nc_entries):

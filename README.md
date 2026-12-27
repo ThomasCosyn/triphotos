@@ -125,6 +125,7 @@ photos-import-folder ~/Triage --dest /srv/nextcloud/data/<user>/files/Photos --c
 # Mode WebDAV : upload vers Nextcloud, suppression du local après upload confirmé
 photos-import-folder ~/Triage --webdav
 photos-import-folder ~/Triage --webdav --remote-dir Photos --copy
+photos-import-folder ~/Triage --webdav --cutoff-date 2024-07-01
 
 # Simulation (rien n'est déplacé, copié, uploadé ni supprimé)
 photos-import-folder ~/Triage --webdav --dry-run
@@ -138,6 +139,8 @@ photos-import-folder ~/Triage --webdav --dry-run
 - Les vidéos sont uploadées en streaming (PUT WebDAV avec descripteur de
   fichier) : pas de limite mémoire, pas de limite d'upload de l'interface web.
 - Code de sortie : `1` si au moins une erreur, `0` sinon.
+- Avec `--cutoff-date YYYY-MM-DD`, seuls les fichiers datés de ce jour ou après
+  sont rangés ; les fichiers antérieurs sont ignorés et conservés dans la source.
 
 ### `photos-from-phone` — iPhone en USB
 
@@ -147,6 +150,7 @@ Branche l'iPhone (déverrouillé, « Faire confiance » validé), puis :
 photos-from-phone                 # DCIM -> ~/Triage, puis upload WebDAV
 photos-from-phone --dry-run       # simulation complète (rsync inclus)
 photos-from-phone --triage ~/Triage --remote-dir Photos
+photos-from-phone --cutoff-date 2024-07-01 --remote-dir Photos
 ```
 
 Le script découvre le point de montage GVfs
@@ -154,7 +158,9 @@ Le script découvre le point de montage GVfs
 aucun téléphone n'est monté** — copie le `DCIM/` avec
 `rsync -rltv --ignore-existing` (rien n'est supprimé du téléphone), charge
 `~/.config/photos-nextcloud.env` (chmod 600 attendu) puis lance l'upload
-WebDAV.
+WebDAV. `--cutoff-date YYYY-MM-DD` filtre sur la même date que celle utilisée
+pour le classement (EXIF, puis dates de repli) ; la date limite est incluse et
+les médias plus anciens restent dans `~/Triage`.
 
 ### `photos-migrate-gdrive` — migration Google Drive → Nextcloud
 
