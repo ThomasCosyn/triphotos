@@ -49,6 +49,8 @@ def test_est_media():
     assert est_media(Path("e.wav"))  # son
     assert est_media(Path("f.mp3"))
     assert not est_media(Path("notes.txt"))
+    assert not est_media(Path("Camera/.trashed-123-IMG_0001.JPG"))
+    assert not est_media(Path(".trashed-123/IMG_0001.JPG"))
 
 
 def test_avertir_heic_sans_pillow_heif(capsys, monkeypatch):
@@ -154,6 +156,21 @@ def test_ranger_local_repli_mtime_sans_exif(tmp_path):
     c = ranger_local([f], dest, deplacer=False, dry_run=False)
     assert c.ranges == 1
     assert (dest / "2019" / "03" / "IMG_0002.JPG").exists()
+
+
+def test_ranger_webdav_ignore_corbeille_android(tmp_path, capsys):
+    src = tmp_path / "src"
+    src.mkdir()
+    f = src / ".trashed-1800984168-IMG_0001.JPG"
+    _jpg(f, "2024:07:15 10:30:00")
+    dav = FauxDAV()
+
+    c = ranger_webdav([f], dav, "Photos", supprimer_apres=True, dry_run=False)
+
+    assert c.ignores == 1 and c.ranges == 0 and c.erreurs == 0
+    assert f.exists()
+    assert dav.envoyes == [] and dav.dossiers == []
+    assert "corbeille Android" in capsys.readouterr().out
 
 
 def test_ranger_webdav_upload_puis_suppression_source(tmp_path):

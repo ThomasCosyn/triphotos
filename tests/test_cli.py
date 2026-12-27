@@ -144,7 +144,7 @@ def test_from_phone_signale_dcim_absent(tmp_path, monkeypatch):
         from_phone.main([])
 
 
-def test_rsync_dcim_conserve_le_chemin_avec_espaces(tmp_path, monkeypatch):
+def test_rsync_dcim_conserve_chemin_et_exclut_corbeille(tmp_path, monkeypatch):
     dcim = tmp_path / "Espace de stockage interne partagé" / "DCIM"
     dcim.mkdir(parents=True)
     commandes = []
@@ -157,6 +157,7 @@ def test_rsync_dcim_conserve_le_chemin_avec_espaces(tmp_path, monkeypatch):
     from_phone.rsync_dcim(dcim, tmp_path / "Triage", False)
 
     assert commandes[0][-2] == f"{dcim}/"
+    assert "--exclude=.trashed-*" in commandes[0]
 
 
 def test_rsync_dcim_erreur_explicite(tmp_path, monkeypatch):
