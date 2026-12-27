@@ -22,7 +22,7 @@ from pathlib import Path
 
 from .. import logs_temps_reel
 from ..config import ENV_FILE, ConfigError, charger_env
-from . import import_folder
+from . import import_folder, parse_date_limite
 
 PREREQUIS_APT = "libimobiledevice6 libimobiledevice-utils rsync ffmpeg"
 
@@ -89,6 +89,12 @@ def construire_parseur() -> argparse.ArgumentParser:
         help="ne pas supprimer les fichiers du triage après upload",
     )
     parseur.add_argument(
+        "--cutoff-date",
+        type=parse_date_limite,
+        metavar="YYYY-MM-DD",
+        help="ne ranger que les fichiers datés de ce jour ou après (date incluse)",
+    )
+    parseur.add_argument(
         "--dry-run", action="store_true", help="simulation : affiche sans rien faire"
     )
     return parseur
@@ -127,6 +133,11 @@ def main(argv: list[str] | None = None) -> int:
             "--token",
             env["NC_TOKEN"],
             *(["--copy"] if args.copy else []),
+            *(
+                ["--cutoff-date", args.cutoff_date.isoformat()]
+                if args.cutoff_date
+                else []
+            ),
             *(["--dry-run"] if args.dry_run else []),
         ]
     )

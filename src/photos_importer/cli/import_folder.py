@@ -14,6 +14,7 @@ from pathlib import Path
 from .. import logs_temps_reel
 from ..config import ConfigError, identifiants
 from ..organize import avertir_heic, ranger_local, ranger_webdav
+from . import parse_date_limite
 
 try:
     import requests  # noqa: F401
@@ -66,6 +67,12 @@ def construire_parseur() -> argparse.ArgumentParser:
         help="copier au lieu de déplacer / ne pas supprimer après upload",
     )
     parseur.add_argument(
+        "--cutoff-date",
+        type=parse_date_limite,
+        metavar="YYYY-MM-DD",
+        help="ne ranger que les fichiers datés de ce jour ou après (date incluse)",
+    )
+    parseur.add_argument(
         "--dry-run", action="store_true", help="simulation : affiche sans rien faire"
     )
     return parseur
@@ -106,14 +113,23 @@ def main(argv: list[str] | None = None) -> int:
             + ("  (SIMULATION)" if args.dry_run else "")
         )
         compteur = ranger_webdav(
-            fichiers, dav, args.remote_dir, supprimer_apres=not args.copy, dry_run=args.dry_run
+            fichiers,
+            dav,
+            args.remote_dir,
+            supprimer_apres=not args.copy,
+            dry_run=args.dry_run,
+            date_min=args.cutoff_date,
         )
     else:
         if not args.dest.is_dir():
             sys.exit(f"Le dossier destination {args.dest} n'existe pas.")
         print(f"Mode local : {args.dest}" + ("  (SIMULATION)" if args.dry_run else ""))
         compteur = ranger_local(
-            fichiers, args.dest, deplacer=not args.copy, dry_run=args.dry_run
+            fichiers,
+            args.dest,
+            deplacer=not args.copy,
+            dry_run=args.dry_run,
+            date_min=args.cutoff_date,
         )
 
     print(f"\n{compteur.resume()}")

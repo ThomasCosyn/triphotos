@@ -1,7 +1,7 @@
 """Tests de organize : rangement local (SHA-256, suffixes) et WebDAV (mocké)."""
 
 import os
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from PIL import Image
@@ -167,6 +167,29 @@ def test_ranger_webdav_upload_puis_suppression_source(tmp_path):
     assert dav.envoyes == [(f, "Photos/2024/07/IMG_0001.JPG")]
     assert "Photos/2024" in dav.dossiers and "Photos/2024/07" in dav.dossiers
     assert not f.exists()  # supprimé APRÈS upload confirmé
+
+
+def test_ranger_webdav_cutoff_date_conserve_les_anciens(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    ancien = src / "IMG_0001.JPG"
+    limite = src / "IMG_0002.JPG"
+    _jpg(ancien, "2024:06:30 23:59:59")
+    _jpg(limite, "2024:07:01 00:00:00")
+    dav = FauxDAV()
+
+    c = ranger_webdav(
+        [ancien, limite],
+        dav,
+        "Photos",
+        supprimer_apres=True,
+        dry_run=False,
+        date_min=date(2024, 7, 1),
+    )
+
+    assert c.ranges == 1 and c.ignores == 1 and c.erreurs == 0
+    assert ancien.exists() and not limite.exists()
+    assert dav.envoyes == [(limite, "Photos/2024/07/IMG_0002.JPG")]
 
 
 def test_ranger_webdav_echec_upload_conserve_source(tmp_path):
