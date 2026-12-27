@@ -1,4 +1,4 @@
-"""photos-from-phone — importe les photos d'un iPhone branché en USB.
+"""photos-from-phone — importe les photos d'un téléphone branché en USB.
 
 1. découvre le point de montage GVfs du téléphone
    (/run/user/$UID/gvfs/gphoto2:host=* ou mtp:host=*) ;
@@ -40,11 +40,25 @@ def trouver_montage(uid: int | None = None) -> Path | None:
     return None
 
 
-def rsync_dcim(montage: Path, triage: Path, dry_run: bool) -> None:
+def trouver_dcim(montage: Path) -> Path | None:
+    """Trouve DCIM à la racine ou dans un dossier de stockage MTP."""
+    try:
+        direct = montage / "DCIM"
+        if direct.is_dir():
+            return direct
+        for candidat in sorted(montage.glob("*/DCIM")):
+            if candidat.is_dir():
+                return candidat
+    except OSError:
+        pass
+    return None
+
+
+def rsync_dcim(dcim: Path, triage: Path, dry_run: bool) -> None:
     """Copie le DCIM du téléphone vers le dossier de triage (--ignore-existing)."""
     triage.mkdir(parents=True, exist_ok=True)
-    cmd = ["rsync", "-rltv", "--ignore-existing", f"{montage}/DCIM/", f"{triage}/"]
-    print(f"Copie de {montage}/DCIM/ vers {triage}/ (rien n'est supprimé du téléphone) ...")
+    cmd = ["rsync", "-rltv", "--ignore-existing", f"{dcim}/", f"{triage}/"]
+    print(f"Copie de {dcim}/ vers {triage}/ (rien n'est supprimé du téléphone) ...")
     if dry_run:
         print("(SIMULATION) " + " ".join(cmd))
         return
@@ -54,8 +68,8 @@ def rsync_dcim(montage: Path, triage: Path, dry_run: bool) -> None:
         sys.exit(f"rsync introuvable. Prérequis : sudo apt install {PREREQUIS_APT}")
     if resultat.returncode != 0:
         sys.exit(
-            f"rsync a échoué (code {resultat.returncode}). "
-            f"Prérequis : sudo apt install {PREREQUIS_APT}"
+            f"rsync a échoué (code {resultat.returncode}). Vérifie que le téléphone reste "
+            "déverrouillé, connecté et en mode « Transfert de fichiers »."
         )
 
 
@@ -63,7 +77,7 @@ def construire_parseur() -> argparse.ArgumentParser:
     """Construit le parseur d'arguments de la commande."""
     parseur = argparse.ArgumentParser(
         prog="photos-from-phone",
-        description="iPhone branché en USB -> copie du DCIM vers le dossier de triage, "
+        description="Téléphone branché en USB -> copie du DCIM vers le dossier de triage, "
         "puis upload WebDAV dans Nextcloud (Photos/YYYY/MM).",
     )
     parseur.add_argument(
@@ -108,13 +122,23 @@ def main(argv: list[str] | None = None) -> int:
     montage = trouver_montage()
     if montage is None:
         sys.exit(
-            "Aucun téléphone monté : branche l'iPhone (déverrouillé, « Faire confiance » "
-            "validé) puis relance.\nPoints de montage cherchés : "
+            "Aucun téléphone monté : branche le téléphone déverrouillé en mode transfert "
+            "de fichiers (« Faire confiance » sur iPhone) puis relance.\n"
+            "Points de montage cherchés : "
             "/run/user/$UID/gvfs/gphoto2:host=* et /run/user/$UID/gvfs/mtp:host=*"
         )
     print(f"Téléphone détecté : {montage}")
 
-    rsync_dcim(montage, args.triage, args.dry_run)
+    dcim = trouver_dcim(montage)
+    if dcim is None:
+        sys.exit(
+            f"Aucun dossier DCIM trouvé dans {montage} ou dans ses dossiers de stockage.\n"
+            "Déverrouille le téléphone, sélectionne « Transfert de fichiers / Android Auto » "
+            "puis relance."
+        )
+    print(f"DCIM détecté : {dcim}")
+
+    rsync_dcim(dcim, args.triage, args.dry_run)
 
     try:
         env = charger_env(args.env)

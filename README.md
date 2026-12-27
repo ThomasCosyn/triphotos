@@ -12,7 +12,7 @@ Les commandes couvrent l'import, la copie et la conversion des photos :
 | Commande | Rôle |
 |---|---|
 | `photos-import-folder` | Range un dossier de triage local, en local (`--dest`) ou par upload WebDAV (`--webdav`) |
-| `photos-from-phone` | iPhone branché en USB : copie du DCIM vers le triage, puis upload WebDAV |
+| `photos-from-phone` | Téléphone branché en USB : copie du DCIM vers le triage, puis upload WebDAV |
 | `photos-migrate-gdrive` | Migration Google Drive → Nextcloud, triée par date dans `Photos/YYYY/MM` |
 | `photos-copy-folder` | Copie un dossier Drive **tel quel** (sans tri par date) vers tes Fichiers Nextcloud |
 | `photos-convert-heic` | Convertit les HEIC/HEIF Nextcloud en JPEG, avec suppression explicite en option |
@@ -142,9 +142,10 @@ photos-import-folder ~/Triage --webdav --dry-run
 - Avec `--cutoff-date YYYY-MM-DD`, seuls les fichiers datés de ce jour ou après
   sont rangés ; les fichiers antérieurs sont ignorés et conservés dans la source.
 
-### `photos-from-phone` — iPhone en USB
+### `photos-from-phone` — téléphone en USB
 
-Branche l'iPhone (déverrouillé, « Faire confiance » validé), puis :
+Branche le téléphone déverrouillé en mode transfert de fichiers (« Faire confiance »
+sur iPhone, « Transfert de fichiers / Android Auto » sur Fairphone), puis :
 
 ```bash
 photos-from-phone                 # DCIM -> ~/Triage, puis upload WebDAV
@@ -155,7 +156,8 @@ photos-from-phone --cutoff-date 2024-07-01 --remote-dir Photos
 
 Le script découvre le point de montage GVfs
 (`/run/user/$UID/gvfs/gphoto2:host=*` ou `mtp:host=*`) — **échec explicite si
-aucun téléphone n'est monté** — copie le `DCIM/` avec
+aucun téléphone n'est monté** — recherche le `DCIM/` à la racine ou dans un
+dossier de stockage MTP comme `Espace de stockage interne partagé/DCIM`, puis le copie avec
 `rsync -rltv --ignore-existing` (rien n'est supprimé du téléphone), charge
 `~/.config/photos-nextcloud.env` (chmod 600 attendu) puis lance l'upload
 WebDAV. `--cutoff-date YYYY-MM-DD` filtre sur la même date que celle utilisée
