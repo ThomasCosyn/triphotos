@@ -6,7 +6,7 @@ from photos_importer.config import ConfigError, charger_env, identifiants
 
 
 def _env(tmp_path, contenu: str, mode: int = 0o600):
-    f = tmp_path / "photos-nextcloud.env"
+    f = tmp_path / "photos-site.env"
     f.write_text(contenu, encoding="utf-8")
     f.chmod(mode)
     return f
@@ -57,7 +57,8 @@ def test_identifiants_env(monkeypatch):
     monkeypatch.setenv("NC_USER", "eu")
     monkeypatch.setenv("NC_TOKEN", "et")
     assert identifiants(None, None, None) == ("https://env", "eu", "et")
-    assert identifiants("https://cli", None, None) == ("https://cli", "eu", "et")
+    assert identifiants("https://cli", None,
+                        None) == ("https://cli", "eu", "et")
 
 
 def test_identifiants_manquants(monkeypatch):

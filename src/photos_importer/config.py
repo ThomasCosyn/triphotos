@@ -1,4 +1,4 @@
-"""Configuration : fichier env (~/.config/photos-nextcloud.env) et variables d'env.
+"""Configuration : fichier env (~/.config/photos-site.env) et variables d'env.
 
 Le fichier env contient les identifiants WebDAV de Nextcloud et ne doit jamais
 être commité : permissions 600 (chmod 600), mot de passe d'application et non
@@ -11,7 +11,7 @@ import os
 import stat
 from pathlib import Path
 
-ENV_FILE = Path.home() / ".config" / "photos-nextcloud.env"
+ENV_FILE = Path.home() / ".config" / "photos-site.env"
 CLES = ("NC_URL", "NC_USER", "NC_TOKEN")
 
 
@@ -44,7 +44,8 @@ def charger_env(chemin: Path = ENV_FILE) -> dict[str, str]:
         valeurs[cle.strip()] = valeur.strip().strip('"').strip("'")
     manquants = [cle for cle in CLES if not valeurs.get(cle)]
     if manquants:
-        raise ConfigError(f"{chemin} : variable(s) manquante(s) : {', '.join(manquants)}")
+        raise ConfigError(
+            f"{chemin} : variable(s) manquante(s) : {', '.join(manquants)}")
     return {cle: valeurs[cle] for cle in CLES}
 
 

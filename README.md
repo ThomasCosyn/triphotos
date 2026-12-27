@@ -59,13 +59,13 @@ Nextcloud → Réglages → Sécurité → **Nom de l'appareil**.
 Puis un fichier env dédié, en permissions 600 uniquement :
 
 ```bash
-install -m 600 /dev/null ~/.config/photos-nextcloud.env
-cat > ~/.config/photos-nextcloud.env <<'EOF'
+install -m 600 /dev/null ~/.config/photos-site.env
+cat > ~/.config/photos-site.env <<'EOF'
 NC_URL=https://cloud.example.org/remote.php/dav/files/<ton-user>
 NC_USER=<ton-user>
 NC_TOKEN=<mot-de-passe-d-application>
 EOF
-chmod 600 ~/.config/photos-nextcloud.env
+chmod 600 ~/.config/photos-site.env
 ```
 
 Ce fichier ne doit jamais être commité. `photos-import-folder` accepte aussi
@@ -161,7 +161,7 @@ dossier de stockage MTP comme `Espace de stockage interne partagé/DCIM`, puis l
 copie avec `rsync -rltv --ignore-existing` (rien n'est supprimé du téléphone).
 Les fichiers `.trashed-*` de la corbeille Android sont exclus du rsync et ignorés
 pendant le rangement, y compris s'ils sont déjà dans `~/Triage`. Le script charge
-ensuite `~/.config/photos-nextcloud.env` (chmod 600 attendu) puis lance l'upload
+ensuite `~/.config/photos-site.env` (chmod 600 attendu) puis lance l'upload
 WebDAV. `--cutoff-date YYYY-MM-DD` filtre sur la même date que celle utilisée
 pour le classement (EXIF, puis dates de repli) ; la date limite est incluse et
 les médias plus anciens restent dans `~/Triage`.

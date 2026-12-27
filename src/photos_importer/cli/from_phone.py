@@ -4,7 +4,7 @@
    (/run/user/$UID/gvfs/gphoto2:host=* ou mtp:host=*) ;
 2. rsync -rltv --ignore-existing du DCIM vers le dossier de triage
    (rien n'est jamais supprimé du téléphone) ;
-3. charge ~/.config/photos-nextcloud.env (chmod 600 : NC_URL, NC_USER, NC_TOKEN)
+3. charge ~/.config/photos-site.env (chmod 600 : NC_URL, NC_USER, NC_TOKEN)
    puis lance l'upload WebDAV (photos-import-folder).
 
 Prérequis système : libimobiledevice6 libimobiledevice-utils rsync ffmpeg.
@@ -65,14 +65,16 @@ def rsync_dcim(dcim: Path, triage: Path, dry_run: bool) -> None:
         f"{dcim}/",
         f"{triage}/",
     ]
-    print(f"Copie de {dcim}/ vers {triage}/ (rien n'est supprimé du téléphone) ...")
+    print(
+        f"Copie de {dcim}/ vers {triage}/ (rien n'est supprimé du téléphone) ...")
     if dry_run:
         print("(SIMULATION) " + " ".join(cmd))
         return
     try:
         resultat = subprocess.run(cmd)
     except FileNotFoundError:
-        sys.exit(f"rsync introuvable. Prérequis : sudo apt install {PREREQUIS_APT}")
+        sys.exit(
+            f"rsync introuvable. Prérequis : sudo apt install {PREREQUIS_APT}")
     if resultat.returncode != 0:
         sys.exit(
             f"rsync a échoué (code {resultat.returncode}). Vérifie que le téléphone reste "
@@ -97,7 +99,7 @@ def construire_parseur() -> argparse.ArgumentParser:
         "--env",
         type=Path,
         default=ENV_FILE,
-        help="fichier d'environnement (défaut : ~/.config/photos-nextcloud.env)",
+        help="fichier d'environnement (défaut : ~/.config/photos-site.env)",
     )
     parseur.add_argument(
         "--remote-dir",
