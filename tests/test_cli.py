@@ -126,9 +126,64 @@ def test_from_phone_trouve_montage_mtp(monkeypatch):
     )
 
 
-def test_from_phone_transmet_cutoff_date(monkeypatch):
-    monkeypatch.setattr(from_phone, "trouver_montage", lambda: from_phone.Path("/fairphone"))
-    monkeypatch.setattr(from_phone, "rsync_dcim", lambda montage, triage, dry_run: None)
+def test_from_phone_trouve_dcim_a_la_racine(tmp_path):
+    dcim = tmp_path / "DCIM"
+    dcim.mkdir()
+    assert from_phone.trouver_dcim(tmp_path) == dcim
+
+
+def test_from_phone_trouve_dcim_dans_stockage_mtp(tmp_path):
+    dcim = tmp_path / "Espace de stockage interne partagé" / "DCIM"
+    dcim.mkdir(parents=True)
+    assert from_phone.trouver_dcim(tmp_path) == dcim
+
+
+def test_from_phone_signale_dcim_absent(tmp_path, monkeypatch):
+    monkeypatch.setattr(from_phone, "trouver_montage", lambda: tmp_path)
+    with pytest.raises(SystemExit, match="Aucun dossier DCIM"):
+        from_phone.main([])
+
+
+def test_rsync_dcim_conserve_le_chemin_avec_espaces(tmp_path, monkeypatch):
+    dcim = tmp_path / "Espace de stockage interne partagé" / "DCIM"
+    dcim.mkdir(parents=True)
+    commandes = []
+
+    def faux_run(cmd):
+        commandes.append(cmd)
+        return from_phone.subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(from_phone.subprocess, "run", faux_run)
+    from_phone.rsync_dcim(dcim, tmp_path / "Triage", False)
+
+    assert commandes[0][-2] == f"{dcim}/"
+
+
+def test_rsync_dcim_erreur_explicite(tmp_path, monkeypatch):
+    dcim = tmp_path / "DCIM"
+    dcim.mkdir()
+    monkeypatch.setattr(
+        from_phone.subprocess,
+        "run",
+        lambda cmd: from_phone.subprocess.CompletedProcess(cmd, 23),
+    )
+    with pytest.raises(SystemExit) as exc:
+        from_phone.rsync_dcim(dcim, tmp_path / "Triage", False)
+    message = str(exc.value)
+    assert "code 23" in message and "Transfert de fichiers" in message
+    assert "Prérequis" not in message
+
+
+def test_from_phone_transmet_cutoff_date(monkeypatch, tmp_path):
+    dcim = tmp_path / "Internal shared storage" / "DCIM"
+    dcim.mkdir(parents=True)
+    monkeypatch.setattr(from_phone, "trouver_montage", lambda: tmp_path)
+    recu = {}
+
+    def faux_rsync(source, triage, dry_run):
+        recu["source"] = source
+
+    monkeypatch.setattr(from_phone, "rsync_dcim", faux_rsync)
     monkeypatch.setattr(
         from_phone,
         "charger_env",
@@ -138,7 +193,6 @@ def test_from_phone_transmet_cutoff_date(monkeypatch):
             "NC_TOKEN": "token",
         },
     )
-    recu = {}
 
     def faux_import(argv):
         recu["argv"] = argv
@@ -147,6 +201,7 @@ def test_from_phone_transmet_cutoff_date(monkeypatch):
     monkeypatch.setattr(from_phone.import_folder, "main", faux_import)
 
     assert from_phone.main(["--cutoff-date", "2024-07-01"]) == 0
+    assert recu["source"] == dcim
     argv = recu["argv"]
     assert argv[argv.index("--cutoff-date") + 1] == "2024-07-01"
 
