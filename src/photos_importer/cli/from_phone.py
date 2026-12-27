@@ -57,7 +57,14 @@ def trouver_dcim(montage: Path) -> Path | None:
 def rsync_dcim(dcim: Path, triage: Path, dry_run: bool) -> None:
     """Copie le DCIM du téléphone vers le dossier de triage (--ignore-existing)."""
     triage.mkdir(parents=True, exist_ok=True)
-    cmd = ["rsync", "-rltv", "--ignore-existing", f"{dcim}/", f"{triage}/"]
+    cmd = [
+        "rsync",
+        "-rltv",
+        "--ignore-existing",
+        "--exclude=.trashed-*",
+        f"{dcim}/",
+        f"{triage}/",
+    ]
     print(f"Copie de {dcim}/ vers {triage}/ (rien n'est supprimé du téléphone) ...")
     if dry_run:
         print("(SIMULATION) " + " ".join(cmd))

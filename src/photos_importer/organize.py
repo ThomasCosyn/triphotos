@@ -35,8 +35,15 @@ class Compteurs:
         )
 
 
+def est_fichier_corbeille(chemin: Path) -> bool:
+    """Vrai pour les fichiers ou dossiers .trashed-* de la corbeille Android."""
+    return any(part.startswith(".trashed-") for part in chemin.parts)
+
+
 def est_media(chemin: Path) -> bool:
-    """Vrai si l'extension est une image, une vidéo ou un son géré."""
+    """Vrai si le chemin est un média géré hors corbeille."""
+    if est_fichier_corbeille(chemin):
+        return False
     extension = chemin.suffix.lower()
     return extension in EXTS_IMAGES or extension in EXTS_VIDEOS or extension in EXTS_AUDIO
 
@@ -63,7 +70,12 @@ def ranger_local(
     compteur = Compteurs()
     for chemin in fichiers:
         if not est_media(chemin):
-            print(f"[ignoré]  {chemin.name} (extension non gérée)")
+            raison = (
+                "corbeille Android"
+                if est_fichier_corbeille(chemin)
+                else "extension non gérée"
+            )
+            print(f"[ignoré]  {chemin.name} ({raison})")
             compteur.ignores += 1
             continue
         date = date_prise(chemin)
@@ -119,7 +131,12 @@ def ranger_webdav(
     compteur = Compteurs()
     for chemin in fichiers:
         if not est_media(chemin):
-            print(f"[ignoré]  {chemin.name} (extension non gérée)")
+            raison = (
+                "corbeille Android"
+                if est_fichier_corbeille(chemin)
+                else "extension non gérée"
+            )
+            print(f"[ignoré]  {chemin.name} ({raison})")
             compteur.ignores += 1
             continue
         date = date_prise(chemin)

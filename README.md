@@ -157,9 +157,11 @@ photos-from-phone --cutoff-date 2024-07-01 --remote-dir Photos
 Le script découvre le point de montage GVfs
 (`/run/user/$UID/gvfs/gphoto2:host=*` ou `mtp:host=*`) — **échec explicite si
 aucun téléphone n'est monté** — recherche le `DCIM/` à la racine ou dans un
-dossier de stockage MTP comme `Espace de stockage interne partagé/DCIM`, puis le copie avec
-`rsync -rltv --ignore-existing` (rien n'est supprimé du téléphone), charge
-`~/.config/photos-nextcloud.env` (chmod 600 attendu) puis lance l'upload
+dossier de stockage MTP comme `Espace de stockage interne partagé/DCIM`, puis le
+copie avec `rsync -rltv --ignore-existing` (rien n'est supprimé du téléphone).
+Les fichiers `.trashed-*` de la corbeille Android sont exclus du rsync et ignorés
+pendant le rangement, y compris s'ils sont déjà dans `~/Triage`. Le script charge
+ensuite `~/.config/photos-nextcloud.env` (chmod 600 attendu) puis lance l'upload
 WebDAV. `--cutoff-date YYYY-MM-DD` filtre sur la même date que celle utilisée
 pour le classement (EXIF, puis dates de repli) ; la date limite est incluse et
 les médias plus anciens restent dans `~/Triage`.
